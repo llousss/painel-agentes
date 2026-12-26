@@ -1,0 +1,33 @@
+<aside class="lateral" id="lateral">
+  <div class="marca">
+    <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="24" height="24">
+    <span>Painel de Agentes</span>
+  </div>
+  {% if demonstracao %}<p class="marca-demo">Demonstração: modelo simulado, dados e custos fictícios</p>{% endif %}
+  <nav class="agentes" aria-label="Agentes">
+    {% for a in agentes_menu %}
+    <a class="agente-item {% if ativo == a.nome %}ativo{% endif %}" href="{{ url_for('pagina_agente', nome=a.nome) }}"{% if ativo == a.nome %} aria-current="page"{% endif %}>
+      <span class="agente-icone" aria-hidden="true">{{ a.icone }}</span>{{ a.titulo }}
+    </a>
+    {% endfor %}
+    {% if usuario.admin %}
+    <a class="agente-item {% if ativo == 'uso' %}ativo{% endif %}" href="{{ url_for('pagina_uso') }}">
+      <span class="agente-icone" aria-hidden="true">$</span>Uso e custos
+    </a>
+    {% endif %}
+    <a class="agente-item so-celular" href="{{ url_for('alterar_senha') }}">Senha</a>
+  </nav>
+  {% block lateral_meio %}{% endblock %}
+  <div class="quem">
+    <div>
+      <strong>{{ usuario.nome }}</strong>
+      {% if bases_menu %}<span class="discreto base-pessoa"{% if bases_menu.outras %} title="Também liberadas: {{ bases_menu.outras|join(', ') }}. Para usar, diga a base na pergunta."{% endif %}>Base {{ bases_menu.padrao }}{% if bases_menu.outras %} (+ {{ bases_menu.outras|join(', ') }}){% endif %}</span>{% endif %}
+      <span id="gasto-usuario" class="discreto"></span>
+      <a class="link-conta{% if ativo == 'senha' %} ativo{% endif %}" href="{{ url_for('alterar_senha') }}">Alterar senha</a>
+    </div>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button type="submit" class="botao fantasma pequeno">Sair</button>
+    </form>
+  </div>
+</aside>

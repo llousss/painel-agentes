@@ -1,0 +1,513 @@
+{% extends 'base.html' %}
+{% block titulo %}Uso e custos · Painel de Agentes{% endblock %}
+{% block cabeca %}<script src="{{ url_for('static', filename='markdown.js') }}" defer></script>
+<script src="{{ url_for('static', filename='estado-url.js') }}" defer></script>
+<script src="{{ url_for('static', filename='previa.js') }}" defer></script>
+<script src="{{ url_for('static', filename='uso.js') }}" defer></script>
+<script src="{{ url_for('static', filename='analise.js') }}" defer></script>
+<script src="{{ url_for('static', filename='usuarios.js') }}" defer></script>
+<script src="{{ url_for('static', filename='gestao.js') }}" defer></script>{% endblock %}
+{% block corpo %}
+<div class="casca" data-admin="1">
+  {% set ativo = 'uso' %}
+  {% include '_lateral.html' %}
+  <main class="principal rolavel">
+    <header class="topo topo-abas">
+      <div>
+        <h1>Uso e custos</h1>
+        <p class="discreto" id="uso-periodo">Carregando…</p>
+      </div>
+      <div class="abas" role="tablist" aria-label="Seções">
+        <button type="button" role="tab" class="aba" id="aba-uso" aria-controls="painel-uso" aria-selected="true">Gasto do mês</button>
+        <button type="button" role="tab" class="aba" id="aba-analise" aria-controls="painel-analise" aria-selected="false" tabindex="-1">Análise</button>
+        <button type="button" role="tab" class="aba" id="aba-usuarios" aria-controls="painel-usuarios" aria-selected="false" tabindex="-1">Usuários</button>
+        <button type="button" role="tab" class="aba" id="aba-auditoria" aria-controls="painel-auditoria" aria-selected="false" tabindex="-1">Auditoria</button>
+        <button type="button" role="tab" class="aba" id="aba-configuracoes" aria-controls="painel-configuracoes" aria-selected="false" tabindex="-1">Configurações</button>
+      </div>
+    </header>
+    <div class="barra-mes" id="barra-mes">
+      <div class="uso-barra">
+        <div class="seletor-mes" role="group" aria-label="Mês">
+          <button type="button" class="botao pequeno" id="mes-anterior" aria-label="Mês anterior" title="Mês anterior">‹</button>
+          <strong class="mes-rotulo" id="mes-rotulo" aria-live="polite">—</strong>
+          <button type="button" class="botao pequeno" id="mes-seguinte" aria-label="Mês seguinte" title="Mês seguinte">›</button>
+          <button type="button" class="botao fantasma pequeno" id="mes-atual" hidden>Voltar ao mês atual</button>
+        </div>
+        <p class="discreto pequeno-texto" id="uso-atualizado" aria-live="polite"></p>
+        <button type="button" class="botao pequeno" id="uso-atualizar">Atualizar</button>
+      </div>
+    </div>
+    <div id="painel-usuarios" role="tabpanel" aria-labelledby="aba-usuarios" hidden>
+      <div class="barra-usuarios">
+        <label class="visualmente-oculto" for="filtro-usuarios">Procurar usuário</label>
+        <input id="filtro-usuarios" type="search" placeholder="Procurar por nome ou login" autocomplete="off">
+        <label class="marcar-linha"><input type="checkbox" id="filtro-sem-uso"> Sem acesso há 30 dias <span class="contagem" id="n-sem-uso"></span></label>
+        <span class="discreto pequeno-texto" id="contagem-usuarios"></span>
+        <button type="button" class="botao primario" id="novo-usuario">Novo usuário</button>
+      </div>
+      <p class="aviso-ok aviso-flutuante" id="aviso-usuarios" role="status" hidden></p>
+      <div class="barra-lote" id="barra-lote" role="region" aria-label="Ações em lote" hidden>
+        <strong id="lote-contagem"></strong>
+        <label class="visualmente-oculto" for="lote-acao">Ação em lote</label>
+        <select id="lote-acao">
+          <option value="liberar">Liberar agente</option>
+          <option value="tirar">Tirar agente</option>
+          <option value="desativar">Desativar</option>
+        </select>
+        <label class="visualmente-oculto" for="lote-agente">Agente</label>
+        <select id="lote-agente"></select>
+        <button type="button" class="botao pequeno primario" id="lote-revisar">Revisar e aplicar</button>
+        <button type="button" class="botao fantasma pequeno" id="lote-limpar">Limpar seleção</button>
+      </div>
+      <section class="bloco">
+        <table class="tabela tabela-usuarios" id="tab-gestao">
+          <thead><tr><th class="col-marcar"><input type="checkbox" id="marcar-todos" aria-label="Marcar todos os da lista"></th><th>Pessoa</th><th>Agentes</th><th>Último acesso</th><th class="num">Perguntas</th><th>Gasto no mês</th><th><span class="visualmente-oculto">Ações</span></th></tr></thead>
+          <tbody><tr><td class="vazia" colspan="7">Carregando…</td></tr></tbody>
+        </table>
+        <p class="discreto pequeno-texto">Desativar tira o acesso na hora e guarda o histórico. Senha dada aqui é provisória: a pessoa cria a dela ao entrar.</p>
+      </section>
+    </div>
+    <div id="painel-uso" class="uso" role="tabpanel" aria-labelledby="aba-uso">
+      <p class="login-erro" id="uso-erro" role="alert" hidden></p>
+
+      <div class="uso-linha uso-linha-topo">
+        <section class="painel-bloco orcamento" aria-labelledby="t-orcamento">
+          <header class="bloco-topo">
+            <h2 id="t-orcamento">Crédito do mês</h2>
+            <span class="estado" id="orc-estado"></span>
+          </header>
+          <p class="orc-valor"><strong id="orc-gasto">—</strong> <span id="orc-de"></span></p>
+          <div class="medidor" id="orc-medidor" role="img">
+            <span class="medidor-gasto"></span><span class="medidor-previsao"></span>
+          </div>
+          <div class="medidor-legenda" aria-hidden="true">
+            <span><i class="chave chave-gasto"></i>Gasto até hoje</span>
+            <span id="legenda-previsao"><i class="chave chave-previsao"></i>Previsão até o fim do mês</span>
+          </div>
+          <p class="orc-frase" id="orc-frase"></p>
+          <dl class="orc-numeros">
+            <div><dt id="prev-rotulo">Previsão do mês</dt><dd id="prev-valor">—</dd><small id="prev-sub"></small></div>
+            <div><dt id="sobra-rotulo">Ainda disponível</dt><dd id="sobra-valor">—</dd><small id="sobra-sub"></small></div>
+            <div><dt>Perguntas</dt><dd id="perg-valor">—</dd><small id="perg-sub"></small></div>
+            <div><dt id="passado-rotulo">Mês passado</dt><dd id="passado-valor">—</dd><small id="passado-sub"></small></div>
+          </dl>
+        </section>
+
+        <section class="painel-bloco atencao" aria-labelledby="t-atencao">
+          <header class="bloco-topo">
+            <h2 id="t-atencao">Precisa de atenção</h2>
+            <span class="contador" id="atencao-contador" hidden></span>
+          </header>
+          <ul class="lista-atencao" id="lista-atencao"></ul>
+        </section>
+      </div>
+
+      <section class="painel-bloco comparacao" aria-labelledby="t-comparacao">
+        <header class="bloco-topo">
+          <div>
+            <h2 id="t-comparacao">Comparado com o mês anterior</h2>
+            <p class="bloco-sub" id="comparacao-sub"></p>
+          </div>
+        </header>
+        <dl class="comparacao-numeros" id="comparacao"></dl>
+      </section>
+
+      <div class="uso-linha">
+        <section class="painel-bloco" id="sec-dias" aria-labelledby="t-dias">
+          <header class="bloco-topo">
+            <div>
+              <h2 id="t-dias">Gasto por dia</h2>
+              <p class="bloco-sub" id="dias-sub"></p>
+            </div>
+            <div class="legenda" aria-hidden="true">
+              <span><i class="chave chave-pessoas"></i>Pessoas</span>
+              <span><i class="chave chave-scripts"></i>Scripts</span>
+            </div>
+          </header>
+          <div class="grafico-dias" id="grafico-dias"></div>
+          <div class="dica-grafico" id="dica-grafico" role="tooltip" hidden></div>
+        </section>
+
+        <section class="painel-bloco" aria-labelledby="t-agentes">
+          <header class="bloco-topo">
+            <div>
+              <h2 id="t-agentes">Por agente</h2>
+              <p class="bloco-sub">Quanto cada agente custou no mês</p>
+            </div>
+          </header>
+          <ul class="barras-h" id="lista-agentes"></ul>
+        </section>
+      </div>
+
+      <section class="painel-bloco" id="sec-pessoas" aria-labelledby="t-pessoas">
+        <header class="bloco-topo">
+          <div>
+            <h2 id="t-pessoas">Por pessoa</h2>
+            <p class="bloco-sub" id="pessoas-sub"></p>
+          </div>
+          <a class="botao pequeno" id="csv-pessoas" href="/api/uso/exportar/pessoas.csv" download>Exportar CSV</a>
+        </header>
+        <div class="rolagem-x">
+          <table class="tabela-uso" id="tab-pessoas">
+            <thead><tr><th>Pessoa</th><th class="num">Perguntas</th><th class="num">Gasto</th><th class="col-limite">Limite do mês</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="painel-bloco" id="sec-qualidade" aria-labelledby="t-qualidade">
+        <header class="bloco-topo">
+          <div>
+            <h2 id="t-qualidade">Qualidade das respostas</h2>
+            <p class="bloco-sub">O que as pessoas marcaram como errado e o que os agentes ainda não sabem responder.</p>
+          </div>
+          <div class="segmentos" role="tablist" aria-label="Tipo">
+            <button type="button" role="tab" class="segmento" id="seg-erradas" aria-selected="true" aria-controls="lista-qualidade">Respostas erradas <span class="contagem" id="n-erradas"></span></button>
+            <button type="button" role="tab" class="segmento" id="seg-sugestoes" aria-selected="false" aria-controls="lista-qualidade" tabindex="-1">Pedidos e correções <span class="contagem" id="n-sugestoes"></span></button>
+          </div>
+        </header>
+        <p class="bloco-explica" id="qualidade-explica"></p>
+        <p class="item-status item-ok qualidade-aviso" id="qualidade-aviso" role="status" hidden></p>
+        <ul class="lista-itens" id="lista-qualidade" role="tabpanel"></ul>
+        <button type="button" class="botao fantasma pequeno" id="mostrar-conferidas" hidden></button>
+      </section>
+
+      <section class="painel-bloco" id="sec-consultas" aria-labelledby="t-consultas">
+        <header class="bloco-topo">
+          <div>
+            <h2 id="t-consultas">Consultas ao ERP</h2>
+            <p class="bloco-sub" id="consultas-sub">O que os agentes buscaram no banco no mês. Falha ou demora aqui deixa a resposta pior. Clique na consulta para ver as falhas e as chamadas mais lentas.</p>
+          </div>
+          <a class="botao pequeno" id="csv-consultas" href="/api/uso/exportar/consultas.csv" download>Exportar CSV</a>
+        </header>
+        <div class="rolagem-x">
+          <table class="tabela-uso" id="tab-consultas">
+            <thead><tr><th>Consulta</th><th class="col-uso">Usada</th><th class="col-spark">Por dia</th><th class="num">Falhas</th><th class="num">Tempo médio</th><th class="num">p95</th><th class="num">Últimos 7 dias</th><th class="num">Mais lenta</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="painel-bloco" id="sec-recentes" aria-labelledby="t-recentes">
+        <header class="bloco-topo">
+          <div>
+            <h2 id="t-recentes">Perguntas do mês</h2>
+            <p class="bloco-sub" id="recentes-sub"></p>
+          </div>
+          <a class="botao pequeno" id="csv-perguntas" href="/api/uso/exportar/perguntas.csv" download>Exportar CSV</a>
+        </header>
+        <div class="filtros filtros-perguntas">
+          <label class="visualmente-oculto" for="filtro-texto">Procurar nas perguntas e respostas</label>
+          <input id="filtro-texto" type="search" placeholder="Procurar na pergunta ou na resposta" autocomplete="off" maxlength="200">
+          <label class="visualmente-oculto" for="filtro-pessoa">Pessoa</label>
+          <select id="filtro-pessoa"><option value="">Todas as pessoas</option></select>
+          <label class="visualmente-oculto" for="filtro-agente">Agente</label>
+          <select id="filtro-agente"><option value="">Todos os agentes</option></select>
+          <label class="visualmente-oculto" for="filtro-base">Base do ERP</label>
+          <select id="filtro-base" hidden><option value="">Todas as bases</option></select>
+          <button type="button" class="botao fantasma pequeno" id="limpar-filtros" hidden>Limpar filtros</button>
+        </div>
+        <div class="rolagem-x">
+          <table class="tabela-uso" id="tab-recentes">
+            <thead><tr><th class="col-quando">Quando</th><th>Pessoa</th><th>Pergunta</th><th>Consultas</th><th class="num">Custo</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="login-erro" id="recentes-erro" role="alert" hidden></p>
+        <button type="button" class="botao fantasma pequeno" id="mais-recentes" hidden>Mostrar mais</button>
+      </section>
+
+      <details class="como-calcula">
+        <summary>Como os valores são calculados</summary>
+        <ul id="como-calcula"></ul>
+      </details>
+    </div>
+    <div id="painel-analise" class="uso analise" role="tabpanel" aria-labelledby="aba-analise" hidden>
+      <div class="analise-barra">
+        <label class="marcar-linha"><input type="checkbox" id="analise-scripts"> Incluir os scripts (comparação de modelos)</label>
+      </div>
+      <p class="login-erro" id="analise-erro" role="alert" hidden></p>
+
+      <section class="painel-bloco" id="sec-calor" aria-labelledby="t-calor">
+        <header class="bloco-topo">
+          <div>
+            <h2 id="t-calor">Quando perguntam</h2>
+            <p class="bloco-sub" id="calor-sub">Perguntas por dia da semana e hora.</p>
+          </div>
+          <div class="legenda-calor" id="legenda-calor" aria-hidden="true"></div>
+        </header>
+        <div class="rolagem-x"><table class="mapa-calor" id="mapa-calor"></table></div>
+        <div class="dica-grafico" id="dica-calor" role="tooltip" hidden></div>
+      </section>
+
+      <section class="painel-bloco" id="sec-repetidas" aria-labelledby="t-repetidas">
+        <header class="bloco-topo">
+          <div>
+            <h2 id="t-repetidas">Perguntas mais repetidas</h2>
+            <p class="bloco-sub">Perguntas parecidas agrupadas (sem números, datas e códigos). Repetição alta é candidata a atalho ou consulta dedicada.</p>
+          </div>
+        </header>
+        <p class="item-status item-ok" id="repetidas-aviso" role="status" hidden></p>
+        <ul class="lista-itens" id="lista-repetidas"></ul>
+      </section>
+
+      <section class="painel-bloco" id="sec-eficiencia" aria-labelledby="t-eficiencia">
+        <header class="bloco-topo">
+          <div>
+            <h2 id="t-eficiencia">Eficiência</h2>
+            <p class="bloco-sub" id="eficiencia-sub">Custo, cache, saída, erros e tempo de resposta. Clique no título da coluna para ordenar.</p>
+          </div>
+          <div class="segmentos" role="tablist" aria-label="Agrupar por">
+            <button type="button" role="tab" class="segmento" id="seg-ef-agente" aria-selected="true" aria-controls="tab-eficiencia">Por agente</button>
+            <button type="button" role="tab" class="segmento" id="seg-ef-modelo" aria-selected="false" aria-controls="tab-eficiencia" tabindex="-1">Por modelo</button>
+          </div>
+        </header>
+        <div class="rolagem-x">
+          <table class="tabela-uso tabela-ordenavel" id="tab-eficiencia" role="tabpanel"></table>
+        </div>
+        <p class="nota-rodape" id="eficiencia-nota"></p>
+      </section>
+    </div>
+    <div id="painel-auditoria" class="uso gestao" role="tabpanel" aria-labelledby="aba-auditoria" hidden>
+      <div class="segmentos" role="tablist" aria-label="Auditoria">
+        <button type="button" role="tab" class="segmento" id="seg-acoes" aria-selected="true" aria-controls="aud-acoes">Ações dos admins</button>
+        <button type="button" role="tab" class="segmento" id="seg-consultou" aria-selected="false" aria-controls="aud-consultou" tabindex="-1">Quem consultou</button>
+      </div>
+
+      <section class="painel-bloco" id="aud-acoes" role="tabpanel" aria-labelledby="seg-acoes">
+        <div class="bloco-cabeca">
+          <div>
+            <h2>Histórico de ações</h2>
+            <p class="bloco-sub">Quem mudou o quê: usuários, senhas provisórias, admin, agentes, pedidos, configurações e buscas da auditoria. Senhas nunca aparecem aqui.</p>
+          </div>
+        </div>
+        <form class="filtros-linha" id="form-acoes">
+          <label>Admin <select id="acoes-admin"><option value="">Todos</option></select></label>
+          <label>Ação <select id="acoes-acao"><option value="">Todas</option></select></label>
+          <label>Alvo <input id="acoes-alvo" type="search" maxlength="60" placeholder="login, pedido…" autocomplete="off"></label>
+          <label>De <input id="acoes-inicio" type="date"></label>
+          <label>Até <input id="acoes-fim" type="date"></label>
+          <button type="button" class="botao fantasma pequeno" id="acoes-limpar" hidden>Limpar filtros</button>
+        </form>
+        <p class="discreto pequeno-texto" id="acoes-total" aria-live="polite"></p>
+        <div class="rolagem-x">
+          <table class="tabela-uso" id="tab-acoes">
+            <thead><tr><th>Quando</th><th>Admin</th><th>Ação</th><th>Alvo</th><th>Detalhes</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="login-erro" id="acoes-erro" role="alert" hidden></p>
+        <button type="button" class="botao fantasma pequeno" id="acoes-mais" hidden>Mostrar mais</button>
+      </section>
+
+      <section class="painel-bloco" id="aud-consultou" role="tabpanel" aria-labelledby="seg-consultou" hidden>
+        <div class="bloco-cabeca">
+          <div>
+            <h2>Quem consultou</h2>
+            <p class="bloco-sub">Procura nos parâmetros das consultas ao ERP (documento, venda, produto). Acha com ou sem pontuação. Esta busca fica registrada no histórico.</p>
+          </div>
+        </div>
+        <form class="filtros-linha" id="form-consultou">
+          <label>Termo <input id="aud-termo" type="search" maxlength="60" required placeholder="PAP-0101, 10234…" autocomplete="off"></label>
+          <label>De <input id="aud-inicio" type="date"></label>
+          <label>Até <input id="aud-fim" type="date"></label>
+          <label>Pessoa <select id="aud-pessoa"><option value="">Todas</option></select></label>
+          <label>Consulta <select id="aud-ferramenta"><option value="">Todas</option></select></label>
+          <button type="submit" class="botao pequeno primario">Procurar</button>
+        </form>
+        <p class="discreto pequeno-texto" id="aud-total" aria-live="polite">Sem data, procura nos últimos 90 dias.</p>
+        <p class="login-erro" id="aud-erro" role="alert" hidden></p>
+        <div class="rolagem-x">
+          <table class="tabela-uso" id="tab-consultou" hidden>
+            <thead><tr><th>Quando</th><th>Pessoa</th><th>Agente</th><th>Consulta</th><th>Parâmetros</th><th><span class="visualmente-oculto">Pergunta</span></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div id="painel-configuracoes" class="uso gestao" role="tabpanel" aria-labelledby="aba-configuracoes" hidden>
+      <section class="painel-bloco" aria-labelledby="t-config">
+        <div class="bloco-cabeca">
+          <div>
+            <h2 id="t-config">Configurações</h2>
+            <p class="bloco-sub">Valem na hora, sem reiniciar. Ficam em dados/config_admin.json e passam na frente do .env; o .env não é mexido. Vazio = volta ao valor do .env (ou ao padrão).</p>
+          </div>
+        </div>
+        <form id="form-config" novalidate>
+          <div class="config-grade" id="config-numeros"></div>
+          <h3 class="config-titulo">Modelo de cada agente</h3>
+          <div class="config-grade" id="config-modelos"></div>
+          <div class="config-confirmar">
+            <div class="campo">
+              <label for="config-senha">Sua senha (para confirmar)</label>
+              <input id="config-senha" type="password" autocomplete="current-password" maxlength="128">
+            </div>
+            <button type="submit" class="botao primario" id="config-salvar">Salvar configurações</button>
+          </div>
+          <p class="login-erro" id="config-erro" role="alert" hidden></p>
+        </form>
+      </section>
+
+      <section class="painel-bloco" aria-labelledby="t-aviso-geral">
+        <div class="bloco-cabeca">
+          <div>
+            <h2 id="t-aviso-geral">Aviso para todos</h2>
+            <p class="bloco-sub">Uma faixa no topo do chat de todo mundo até a data escolhida. Quem fecha não vê mais, até você publicar outro aviso.</p>
+          </div>
+        </div>
+        <div class="aviso-atual" id="aviso-atual" hidden></div>
+        <form id="form-aviso" novalidate>
+          <div class="campo">
+            <label for="aviso-texto">Texto</label>
+            <textarea id="aviso-texto" rows="2" maxlength="280" aria-describedby="aviso-conta"></textarea>
+            <span class="dica-campo" id="aviso-conta">Até 280 caracteres. Só texto (sem links nem formatação).</span>
+          </div>
+          <div class="config-grade">
+            <fieldset class="grupo">
+              <legend>Nível</legend>
+              <label class="marcar-linha"><input type="radio" name="aviso-nivel" value="info" checked> Informação</label>
+              <label class="marcar-linha"><input type="radio" name="aviso-nivel" value="atencao"> Atenção</label>
+            </fieldset>
+            <div class="campo">
+              <label for="aviso-ate">Vale até</label>
+              <input id="aviso-ate" type="datetime-local">
+            </div>
+          </div>
+          <div class="acoes">
+            <button type="submit" class="botao primario" id="aviso-publicar">Publicar aviso</button>
+          </div>
+          <p class="login-erro" id="aviso-erro" role="alert" hidden></p>
+        </form>
+      </section>
+    </div>
+  </main>
+  <dialog class="gaveta" id="gaveta" aria-labelledby="gaveta-titulo">
+    <div class="gaveta-caixa">
+      <header class="gaveta-topo">
+        <div>
+          <p class="gaveta-meta" id="gaveta-meta"></p>
+          <h2 id="gaveta-titulo">Pergunta</h2>
+        </div>
+        <button type="button" class="botao fantasma pequeno" id="gaveta-fechar" aria-label="Fechar (Esc)">✕</button>
+      </header>
+      <div class="gaveta-corpo" id="gaveta-corpo" aria-live="polite"></div>
+    </div>
+  </dialog>
+  <dialog class="dialogo" id="dlg-usuario" aria-labelledby="dlg-titulo">
+    <form method="dialog" id="form-usuario" novalidate>
+      <header class="dialogo-topo">
+        <div>
+          <h2 id="dlg-titulo">Novo usuário</h2>
+          <p class="discreto pequeno-texto" id="dlg-sub"></p>
+        </div>
+        <button type="button" class="botao fantasma pequeno" data-fechar aria-label="Fechar">✕</button>
+      </header>
+      <div class="dialogo-corpo">
+        <div class="campos-2">
+          <div class="campo" id="campo-login">
+            <label for="u-login">Login</label>
+            <input id="u-login" name="login" autocomplete="off" spellcheck="false" maxlength="30" aria-describedby="u-login-dica">
+            <span class="dica-campo" id="u-login-dica">Minúsculas, sem espaço. Ex.: ana.souza</span>
+          </div>
+          <div class="campo">
+            <label for="u-nome">Nome</label>
+            <input id="u-nome" name="nome" autocomplete="off" maxlength="60">
+          </div>
+        </div>
+        <div class="campo" id="campo-senha-nova">
+          <label for="u-senha">Senha provisória</label>
+          <div class="linha-senha">
+            <input id="u-senha" name="senha" autocomplete="new-password" spellcheck="false" maxlength="128">
+            <button type="button" class="botao pequeno" data-gerar="u-senha">Gerar</button>
+            <button type="button" class="botao pequeno" data-copiar="u-senha">Copiar</button>
+          </div>
+          <span class="dica-campo">Pelo menos <span data-senha-min>8</span> caracteres. A pessoa troca no primeiro acesso.</span>
+        </div>
+        <div class="campo" id="campo-copiar" hidden>
+          <label for="u-copiar">Copiar acessos de…</label>
+          <select id="u-copiar"><option value="">Ninguém (padrão)</option></select>
+          <span class="dica-campo">Marca os mesmos agentes e bases da pessoa escolhida. Admin nunca é copiado.</span>
+        </div>
+        <fieldset class="grupo">
+          <legend>Agentes</legend>
+          <div id="u-agentes" class="lista-marcar"></div>
+        </fieldset>
+        <fieldset class="grupo" id="grupo-bases" hidden>
+          <legend>Bases do ERP</legend>
+          <p class="dica-campo">Marque as bases que a pessoa pode consultar. A padrão é a usada quando ela não diz a base na pergunta.</p>
+          <div id="u-bases" class="lista-marcar"></div>
+        </fieldset>
+        <div class="campo">
+          <label for="u-limite">Limite do mês (US$)</label>
+          <input id="u-limite" inputmode="decimal" autocomplete="off" maxlength="8" aria-describedby="u-limite-dica">
+          <span class="dica-campo" id="u-limite-dica">Vazio = o limite padrão do painel.</span>
+        </div>
+        <fieldset class="grupo">
+          <legend>Permissão</legend>
+          <label class="marcar"><input type="checkbox" id="u-admin"> <span><strong>Admin</strong><br><span class="discreto pequeno-texto">Vê esta tela (gasto de todos) e gerencia os usuários.</span></span></label>
+          <p class="dica-campo" id="u-admin-proprio" hidden>Você não pode tirar o seu próprio admin.</p>
+        </fieldset>
+        <div class="campo" id="campo-confirmar" hidden>
+          <label for="u-senha-admin">Sua senha (para confirmar)</label>
+          <input id="u-senha-admin" type="password" autocomplete="current-password" maxlength="128">
+          <span class="dica-campo">Pedida para dar admin ou trocar a senha de um admin.</span>
+        </div>
+        <p class="login-erro" id="dlg-erro" role="alert" hidden></p>
+        <section class="zona-conta" id="zona-conta" hidden>
+          <h3>Conta</h3>
+          <div class="acao-conta">
+            <div><strong>Senha provisória</strong><br><span class="discreto pequeno-texto">As sessões abertas da pessoa saem na hora.</span></div>
+            <button type="button" class="botao pequeno" id="abrir-senha">Redefinir senha</button>
+          </div>
+          <div class="linha-senha" id="linha-redefinir" hidden>
+            <label class="visualmente-oculto" for="u-senha-nova">Nova senha provisória</label>
+            <input id="u-senha-nova" autocomplete="new-password" spellcheck="false" maxlength="128">
+            <button type="button" class="botao pequeno" data-gerar="u-senha-nova">Gerar</button>
+            <button type="button" class="botao pequeno" data-copiar="u-senha-nova">Copiar</button>
+            <button type="button" class="botao pequeno primario" id="salvar-senha">Definir</button>
+          </div>
+          <div class="acao-conta">
+            <div><strong>Encerrar sessões</strong><br><span class="discreto pequeno-texto">Sai de todos os computadores agora. A senha continua a mesma.</span></div>
+            <button type="button" class="botao pequeno" id="encerrar-sessoes">Encerrar sessões</button>
+          </div>
+          <div class="acao-conta">
+            <div><strong id="ativo-titulo">Desativar</strong><br><span class="discreto pequeno-texto" id="ativo-texto">Sai na hora e não entra mais. Conversas e gasto ficam guardados.</span></div>
+            <button type="button" class="botao pequeno" id="alternar-ativo">Desativar</button>
+          </div>
+          <div class="acao-conta">
+            <div><strong>Remover</strong><br><span class="discreto pequeno-texto">Tira do cadastro. O histórico fica, e o login não pode ser usado de novo.</span></div>
+            <button type="button" class="botao pequeno perigo" id="remover">Remover</button>
+          </div>
+          <div class="confirmar-remover" id="confirmar-remover" hidden>
+            <p id="confirmar-texto"></p>
+            <div class="acoes">
+              <button type="button" class="botao pequeno" id="cancelar-remover">Cancelar</button>
+              <button type="button" class="botao pequeno perigo-cheio" id="confirmar-remover-botao">Remover</button>
+            </div>
+          </div>
+          <p class="dica-campo" id="conta-propria" hidden>É a sua conta: senha em “Alterar senha”; desativar e remover só por outro admin.</p>
+        </section>
+      </div>
+      <footer class="dialogo-rodape">
+        <button type="button" class="botao" data-fechar>Cancelar</button>
+        <button type="submit" class="botao primario" id="salvar-usuario">Criar usuário</button>
+      </footer>
+    </form>
+  </dialog>
+  <dialog class="dialogo" id="dlg-lote" aria-labelledby="lote-titulo">
+    <form method="dialog" id="form-lote">
+      <header class="dialogo-topo"><div><h2 id="lote-titulo">Confirmar</h2></div></header>
+      <div class="dialogo-corpo">
+        <p id="lote-texto"></p>
+        <ul class="lista-lote" id="lote-lista"></ul>
+        <p class="login-erro" id="lote-erro" role="alert" hidden></p>
+      </div>
+      <footer class="dialogo-rodape">
+        <button type="button" class="botao" id="lote-cancelar">Cancelar</button>
+        <button type="submit" class="botao primario" id="lote-aplicar">Aplicar</button>
+      </footer>
+    </form>
+  </dialog>
+</div>
+{% endblock %}

@@ -1,0 +1,5 @@
+# Perguntas de exemplo para comparar_modelos.py (uma por linha; linhas com # são ignoradas)
+Quais vendas estão atrasadas?
+Quantas vendas temos em cada situação?
+Quais produtos estão abaixo do mínimo?
+Quanto temos de papel em cada depósito?

@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block titulo %}Entrar · Painel de Agentes{% endblock %}
+{% block corpo %}
+<main class="login">
+  <form class="login-card" method="post" action="{{ url_for('login') }}" autocomplete="on">
+    <div class="login-marca">
+      <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="32" height="32">
+      <div>
+        <h1>Painel de Agentes</h1>
+        <p>Assistentes de IA com dados do ERP, só leitura</p>
+      </div>
+    </div>
+    {% if demonstracao %}<p class="marca-demo">Demonstração com dados fictícios e modelo simulado. Usuário <strong>visitante</strong>, {% if demonstracao.senha %}senha <strong>{{ demonstracao.senha }}</strong>{% else %}senha definida em DEMO_SENHA{% endif %}.</p>{% endif %}
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label for="usuario">Usuário</label>
+    <input id="usuario" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+    <label for="senha">Senha</label>
+    <input id="senha" name="senha" type="password" autocomplete="current-password" required>
+    {% if erro %}<p class="login-erro" role="alert">{{ erro }}</p>{% endif %}
+    <button type="submit" class="botao primario">Entrar</button>
+  </form>
+</main>
+{% endblock %}

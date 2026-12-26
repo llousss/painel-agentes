@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block titulo %}Alterar senha · Painel de Agentes{% endblock %}
+{% block corpo %}
+<div class="casca">
+  {% set ativo = 'senha' %}
+  {% include '_lateral.html' %}
+  <main class="principal rolavel">
+    <header class="topo">
+      <div>
+        <h1>Alterar senha</h1>
+        <p class="discreto">Vale na hora. As outras abas e máquinas onde você está logado saem e pedem a senha nova.</p>
+      </div>
+    </header>
+    <form class="form-senha" method="post" action="{{ url_for('alterar_senha') }}" autocomplete="on">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      {% if provisoria %}<p class="aviso-topo" role="status">Você entrou com uma senha provisória. Crie a sua senha para usar o painel: em “Senha atual”, digite a provisória.</p>{% endif %}
+      <input type="text" name="usuario" value="{{ usuario.login }}" autocomplete="username" hidden>
+      <label for="atual">Senha atual</label>
+      <input id="atual" name="atual" type="password" autocomplete="current-password" required autofocus>
+      <label for="nova">Senha nova</label>
+      <input id="nova" name="nova" type="password" autocomplete="new-password" minlength="{{ minimo }}" maxlength="128" required aria-describedby="regra">
+      <p id="regra" class="discreto">Pelo menos {{ minimo }} caracteres. Não use o seu usuário nem sequências como 12345678.</p>
+      <label for="confirma">Repita a senha nova</label>
+      <input id="confirma" name="confirma" type="password" autocomplete="new-password" minlength="{{ minimo }}" maxlength="128" required>
+      {% if erro %}<p class="login-erro" role="alert">{{ erro }}</p>{% endif %}
+      {% if ok %}<p class="aviso-ok" role="status">{{ ok }} <a href="{{ url_for('index') }}">Ir para os agentes</a></p>{% endif %}
+      <button type="submit" class="botao primario">Alterar senha</button>
+    </form>
+  </main>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# configuração e dados locais: nunca no git
+.env
+*.env
+!.env.example
+usuarios.json
+dados/
+*.db
+*.log
+credenciais*.json

@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block corpo %}
+<main class="login">
+  <div class="login-card">
+    <h1>{{ 'Página não encontrada' if codigo == 404 else 'Sem permissão' }}</h1>
+    <p class="discreto">{{ mensagem or ('O endereço não existe.' if codigo == 404 else 'Esta página é só para o TI.') }}</p>
+    {% if mensagem %}
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button type="submit" class="botao">Sair</button>
+    </form>
+    {% else %}
+    <a class="botao" href="{{ url_for('index') }}">Voltar</a>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

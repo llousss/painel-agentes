@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block titulo %}{{ agente.titulo }} · Painel de Agentes{% endblock %}
+{% block cabeca %}<script src="{{ url_for('static', filename='markdown.js') }}" defer></script>
+<script src="{{ url_for('static', filename='previa.js') }}" defer></script>
+<script src="{{ url_for('static', filename='chat.js') }}" defer></script>{% endblock %}
+{% block corpo %}
+<div class="casca" data-admin="{{ '1' if usuario.admin else '0' }}" data-agente="{{ agente.nome }}">
+  <script type="application/json" id="rotulos">{{ rotulos | tojson }}</script>
+  {% set ativo = agente.nome %}
+  {% include '_lateral.html' %}
+  <main class="principal">
+    <header class="topo chat-topo">
+      <button type="button" class="botao fantasma pequeno so-celular" id="abrir-conversas" aria-controls="historico" aria-expanded="false">Conversas</button>
+      <div class="topo-titulo">
+        <h1>{{ agente.titulo }}</h1>
+        <p class="discreto">{{ agente.descricao }}</p>
+      </div>
+      <button type="button" class="botao" id="nova-conversa">Nova conversa</button>
+    </header>
+    <div class="faixa-aviso" id="aviso-geral" role="status" hidden></div>
+    <ul class="avisos-resolvidos" id="avisos-resolvidos" aria-label="Perguntas que agora têm resposta" hidden></ul>
+    <div class="conversa-area">
+      <section class="historico-conversas" id="historico" aria-label="Conversas anteriores">
+        <h2>Conversas</h2>
+        <ul id="lista-conversas" class="lista-conversas"></ul>
+        <p id="sem-conversas" class="discreto pequeno-texto" hidden>Nenhuma conversa ainda.</p>
+      </section>
+      <section class="mensagens" id="mensagens" aria-live="polite">
+        <div class="vazio" id="vazio">
+          <h2>{{ agente.vazio_titulo }}</h2>
+          <p class="discreto">As respostas vêm do ERP na hora da pergunta e dizem de quando é cada informação.</p>
+          {% if agente.atalhos %}
+          <div class="atalhos">
+            {% for rotulo, itens in agente.atalhos %}
+            {% set completar = itens[0].preencher %}
+            <section class="atalhos-grupo{{ ' completar' if completar }}" aria-labelledby="atalhos-{{ loop.index }}">
+              <h3 id="atalhos-{{ loop.index }}">{{ rotulo }}</h3>
+              {% if completar %}<p class="atalhos-dica" id="atalhos-dica">{{ agente.dica_completar }}</p>{% endif %}
+              <ul>
+                {% for a in itens %}
+                <li>{% if a.preencher %}<button type="button" class="sugestao atalho preencher" data-preencher="{{ a.texto }}" aria-label="{{ a.texto | trim }}… (preenche o campo)" aria-describedby="atalhos-dica" title="Preenche o campo para você completar"><span aria-hidden="true" class="atalho-icone">✎</span>{{ a.texto | trim }}<span aria-hidden="true">…</span></button>{% else %}<button type="button" class="sugestao atalho">{{ a.texto }}</button>{% endif %}</li>
+                {% endfor %}
+              </ul>
+            </section>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="sugestoes">
+            {% for exemplo in agente.exemplos %}
+            <button type="button" class="sugestao">{{ exemplo }}</button>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+    <form class="compositor" id="compositor">
+      <label class="visualmente-oculto" for="pergunta">Pergunta</label>
+      <textarea id="pergunta" rows="1" maxlength="2000" placeholder="{{ agente.placeholder }}" required></textarea>
+      <button type="submit" class="botao primario" id="enviar">Perguntar</button>
+      <p class="dica discreto">Enter envia · Shift+Enter quebra a linha</p>
+    </form>
+  </main>
+</div>
+{% endblock %}
